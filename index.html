@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iran Explorer - Geografie & Geopolitik</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; background-color: #f8fafc; }
+        #map { height: 65vh; width: 100%; z-index: 1; border-bottom: 4px solid #065f46; }
+        .info-panel { max-height: 35vh; overflow-y: auto; background: white; }
+        
+        /* Animation für kritische Punkte */
+        .pulse-marker {
+            background: rgba(16, 185, 129, 0.6);
+            border-radius: 50%;
+            box-shadow: 0 0 0 rgba(16, 185, 129, 0.4);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="flex flex-col h-screen">
+    <!-- Kopfzeile -->
+    <header class="bg-slate-900 text-white p-4 shadow-lg flex justify-between items-center z-10">
+        <div>
+            <h1 class="text-xl font-bold flex items-center">
+                <span class="mr-2">🇮🇷</span> Iran: Geografie & Geopolitik
+            </h1>
+            <p class="text-[10px] sm:text-xs text-slate-300 uppercase tracking-wider">Interaktives Unterrichtsmaterial</p>
+        </div>
+        <div class="hidden lg:flex gap-2">
+            <span class="text-[9px] bg-indigo-600 px-2 py-1 rounded text-white uppercase">Stadt</span>
+            <span class="text-[9px] bg-red-600 px-2 py-1 rounded text-white uppercase">Militär/Atom</span>
+            <span class="text-[9px] bg-amber-600 px-2 py-1 rounded text-white uppercase">Strategie</span>
+            <span class="text-[9px] bg-cyan-600 px-2 py-1 rounded text-white uppercase">US-Präsenz</span>
+            <span class="text-[9px] bg-emerald-700 px-2 py-1 rounded text-white uppercase">Natur</span>
+            <span class="text-[9px] bg-slate-600 px-2 py-1 rounded text-white uppercase">Nachbarn</span>
+        </div>
+    </header>
+
+    <!-- Kartenbereich -->
+    <div id="map"></div>
+
+    <!-- Informationsbereich -->
+    <div class="info-panel p-6 shadow-inner flex-grow">
+        <div id="welcome-msg">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">Arbeitsauftrag</h2>
+            <p class="text-gray-600 mb-4">Erkunde die interaktiven Punkte auf der Karte. Analysiere das Zusammenspiel zwischen <b>topografischen Barrieren</b> (Gebirge), <b>Ressourcenwegen</b> (Hormus) und der <b>militärischen Einkesselung</b>.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-3 text-sm text-blue-800">
+                    <b>Fokus Geopolitik:</b> Achte auf die Standorte der US-Flotte und Luftwaffenbasen im Vergleich zu den iranischen Küstenstädten.
+                </div>
+                <div class="bg-emerald-50 border-l-4 border-emerald-500 p-3 text-sm text-emerald-800">
+                    <b>Fokus Geografie:</b> Untersuche, wie das Zagros- und Elburs-Gebirge das Land physisch nach außen abschirmen.
+                </div>
+            </div>
+        </div>
+        
+        <div id="detail-view" class="hidden">
+            <button onclick="resetView()" class="text-sm text-emerald-600 font-bold mb-2 flex items-center hover:underline">
+                ← Zurück zur Übersicht
+            </button>
+            <div class="flex items-center gap-3 mb-2">
+                <h2 id="detail-title" class="text-2xl font-bold text-slate-900">Name</h2>
+                <span id="type-badge" class="px-2 py-1 text-xs font-bold rounded uppercase tracking-wider text-white">Typ</span>
+            </div>
+            <p id="detail-desc" class="text-gray-700 leading-relaxed text-sm mb-4">Beschreibung...</p>
+            <div id="detail-stats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // Initialisierung der Karte mit Fokus auf die Region
+    const map = L.map('map').setView([29.0, 50.0], 5);
+
+    // Topografisches Karten-Layer
+    L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        maxZoom: 17,
+        attribution: '&copy; OpenTopoMap'
+    }).addTo(map);
+
+    const locations = [
+        // --- STÄDTE ---
+        { 
+            name: "Teheran", 
+            coords: [35.6892, 51.3890], 
+            type: "Stadt",
+            color: "#4f46e5",
+            desc: "Das politische und wirtschaftliche Zentrum des Iran. Geschützt durch das Elburs-Gebirge im Norden.",
+            stats: { "Rolle": "Hauptstadt", "Einwohner": "ca. 9 Mio.", "Höhe": "1.138 m" }
+        },
+        { 
+            name: "Isfahan", 
+            coords: [32.6546, 51.6680], 
+            type: "Stadt",
+            color: "#4f46e5",
+            desc: "Historisches Zentrum und Standort wichtiger Industrie- und Forschungsanlagen.",
+            stats: { "Bedeutung": "Kultur & Industrie", "Typ": "Großstadt", "Lage": "Zentraliran" }
+        },
+        { 
+            name: "Maschhad", 
+            coords: [36.2972, 59.6067], 
+            type: "Stadt",
+            color: "#4f46e5",
+            desc: "Heiligste Stadt des Iran, wichtiges Pilgerzentrum im Nordosten nahe der Grenze zu Afghanistan.",
+            stats: { "Religion": "Pilgerstätte", "Einwohner": "3,1 Mio.", "Region": "Chorasan" }
+        },
+
+        // --- MILITÄR & ATOM ---
+        { 
+            name: "Natanz", 
+            coords: [33.72, 51.72], 
+            type: "Militär/Atom",
+            color: "#dc2626",
+            desc: "Zentrale Anlage zur Urananreicherung. Die Anlagen befinden sich zum Schutz vor Luftangriffen tief unter der Erde.",
+            stats: { "Typ": "Nuklearanlage", "Schutz": "Unterirdisch", "Status": "International überwacht" }
+        },
+        { 
+            name: "Bandar Abbas", 
+            coords: [27.18, 56.26], 
+            type: "Militär",
+            color: "#dc2626",
+            desc: "Wichtigster Marinestützpunkt des Iran an der Straße von Hormus.",
+            stats: { "Funktion": "Hauptquartier Marine", "Lage": "Küste", "Bedeutung": "Golf-Kontrolle" }
+        },
+
+        // --- STRATEGIE ---
+        { 
+            name: "Straße von Hormus", 
+            coords: [26.56, 56.25], 
+            type: "Strategie",
+            color: "#d97706",
+            desc: "Das wichtigste Nadelöhr der Weltwirtschaft. Ein Drittel des globalen auf See transportierten Erdöls passiert diese Stelle.",
+            stats: { "Breite": "33 km", "Öl-Anteil": "ca. 30%", "Risiko": "Blockadegefahr" }
+        },
+
+        // --- NATUR ---
+        { 
+            name: "Elburs-Gebirge", 
+            coords: [36.1, 51.8], 
+            type: "Natur",
+            color: "#047857",
+            desc: "Nördliche Gebirgskette, die das Land vom Kaspischen Meer trennt. Beherbergt den ruhenden Vulkan Damavand.",
+            stats: { "Höchster Berg": "Damavand (5610m)", "Funktion": "Klimascheide", "Bedeutung": "Schutzwall" }
+        },
+        { 
+            name: "Zagros-Gebirge", 
+            coords: [33.0, 48.0], 
+            type: "Natur",
+            color: "#047857",
+            desc: "Gewaltige Gebirgskette im Westen. Erschwert militärische Bodeninvasionen aus Richtung Westen.",
+            stats: { "Länge": "1.500 km", "Typ": "Faltengebirge", "Grenze": "Irak-Iran" }
+        },
+        { 
+            name: "Dascht-e Lut", 
+            coords: [30.5, 58.8], 
+            type: "Natur",
+            color: "#047857",
+            desc: "Salzwüste im Südosten. Einer der heißesten Orte der Welt, lebensfeindlich und schwer passierbar.",
+            stats: { "Klima": "Extrem-Wüste", "Besonderheit": "UNESCO-Erbe", "Temperatur": "bis 70°C Boden" }
+        },
+
+        // --- US-PRÄSENZ ---
+        { 
+            name: "Al Udeid Air Base", 
+            coords: [25.12, 51.32], 
+            type: "US-Präsenz",
+            color: "#0891b2",
+            desc: "Große US-Luftwaffenbasis in Katar. Zentraler Knotenpunkt für Operationen im Nahen Osten.",
+            stats: { "Staat": "Katar", "Truppen": "ca. 10.000", "Typ": "Luftwaffenstützpunkt" }
+        },
+        { 
+            name: "5. US-Flotte (Bahrain)", 
+            coords: [26.21, 50.60], 
+            type: "US-Präsenz",
+            color: "#0891b2",
+            desc: "Hauptquartier der US-Marine für die Überwachung des Persischen Golfs und des Arabischen Meeres.",
+            stats: { "Staat": "Bahrain", "Rolle": "Seekontrolle", "Ausrüstung": "Flugzeugträger/Zerstörer" }
+        },
+        { 
+            name: "US Carrier Group (Position)", 
+            coords: [23.0, 60.0], 
+            type: "US-Präsenz",
+            color: "#0891b2",
+            desc: "Symbolische Position eines US-Flugzeugträgers im Arabischen Meer zur Sicherung der freien Schifffahrt.",
+            stats: { "Einheit": "Carrier Strike Group", "Lage": "Arabisches Meer", "Zweck": "Abschreckung" }
+        },
+
+        // --- NACHBARSTAATEN ---
+        { 
+            name: "Israel", 
+            coords: [31.5, 34.8], 
+            type: "Nachbarstaaten",
+            color: "#475569",
+            desc: "Wichtigster regionaler Gegenspieler des Iran. Fokus auf das iranische Atomprogramm.",
+            stats: { "Beziehung": "Feindschaft", "Entfernung": "ca. 1.600 km", "Status": "Atommacht" }
+        },
+        { 
+            name: "Irak", 
+            coords: [33.3, 44.4], 
+            type: "Nachbarstaaten",
+            color: "#475569",
+            desc: "Nachbarland mit starkem iranischen Einfluss, aber auch Präsenz von US-Truppen.",
+            stats: { "Rolle": "Pufferstaat", "Grenze": "1.458 km", "Konflikt": "Einflusssphären" }
+        },
+        { 
+            name: "Saudi-Arabien", 
+            coords: [24.7, 46.7], 
+            type: "Nachbarstaaten",
+            color: "#475569",
+            desc: "Regionalmacht und Rivale des Iran um die Führung in der islamischen Welt.",
+            stats: { "Rolle": "Regionalmacht", "Partner": "USA", "Rivalität": "Geopolitisch/Religiös" }
+        }
+    ];
+
+    // Marker zur Karte hinzufügen
+    locations.forEach(loc => {
+        const isCritical = loc.type === 'Militär/Atom' || loc.type === 'US-Präsenz' || loc.type === 'Strategie';
+        
+        const marker = L.circleMarker(loc.coords, {
+            radius: isCritical ? 9 : 7,
+            fillColor: loc.color,
+            color: "#fff",
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.85,
+            className: isCritical ? 'pulse-marker' : ''
+        }).addTo(map);
+
+        marker.bindTooltip(loc.name, { 
+            direction: 'top', 
+            offset: [0, -5],
+            className: 'font-bold text-slate-800'
+        });
+
+        marker.on('click', () => {
+            showDetails(loc);
+            map.flyTo(loc.coords, 6, { duration: 1.5 });
+        });
+    });
+
+    function showDetails(loc) {
+        document.getElementById('welcome-msg').classList.add('hidden');
+        const detailView = document.getElementById('detail-view');
+        detailView.classList.remove('hidden');
+        
+        document.getElementById('detail-title').innerText = loc.name;
+        document.getElementById('detail-desc').innerText = loc.desc;
+        
+        const badge = document.getElementById('type-badge');
+        badge.innerText = loc.type;
+        badge.style.backgroundColor = loc.color;
+        
+        const statsContainer = document.getElementById('detail-stats');
+        statsContainer.innerHTML = '';
+        
+        for (const [key, value] of Object.entries(loc.stats)) {
+            const statDiv = document.createElement('div');
+            statDiv.className = "bg-slate-50 p-2 rounded border border-slate-200 shadow-sm";
+            statDiv.innerHTML = `
+                <p class="text-[10px] text-slate-500 uppercase font-bold tracking-tight">${key}</p>
+                <p class="text-sm font-medium text-slate-800">${value}</p>
+            `;
+            statsContainer.appendChild(statDiv);
+        }
+        
+        // Scroll zum Infopanel bei mobilen Geräten
+        if (window.innerWidth < 1024) {
+            detailView.scrollIntoView({ behavior: 'smooth' });
+        }
+    }
+
+    function resetView() {
+        document.getElementById('welcome-msg').classList.remove('hidden');
+        document.getElementById('detail-view').classList.add('hidden');
+        map.flyTo([29.0, 50.0], 5, { duration: 1.5 });
+    }
+</script>
+
+</body>
+</html>
